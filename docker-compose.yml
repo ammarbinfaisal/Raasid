@@ -1,0 +1,49 @@
+services:
+  api:
+    build:
+      context: ./api
+    ports:
+      - "8000:8000"
+    environment:
+      - OSINT_DATABASE_URL=postgresql+asyncpg://osint:osint@postgres:5432/osint_harness
+      - OSINT_REDIS_URL=redis://redis:6379/0
+      - OSINT_TABDUCTOR_URL=http://host.docker.internal:8767
+      - OSINT_MAILBOXES_URL=http://host.docker.internal:9458
+      - OSINT_ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OSINT_OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OSINT_OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: osint
+      POSTGRES_PASSWORD: osint
+      POSTGRES_DB: osint_harness
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U osint -d osint_harness"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
